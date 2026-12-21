@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>COUNTERPOISE — every crate you drop moves her balance</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#1a2b3a;
+    font-family:"Segoe UI", Arial, Helvetica, sans-serif; color:#f5ead2; }
+  #scene { position:absolute; inset:0; }
+  canvas { display:block; }
+  .panel { position:absolute; background:rgba(13,22,29,.82); border:1.5px solid rgba(201,151,63,.75);
+    border-radius:12px; padding:10px 13px; backdrop-filter:blur(2px); }
+  #altBox { top:12px; left:14px; text-align:center; min-width:118px; }
+  #altBig { font-size:34px; font-weight:800; line-height:1; color:#fff; }
+  #altBox small { letter-spacing:3px; color:#ffd98a; font-weight:700; }
+  #spdBox { top:12px; right:14px; text-align:center; min-width:128px; }
+  #spdBig { font-size:32px; font-weight:800; line-height:1; color:#fff; }
+  #hdgBig { letter-spacing:2px; color:#ffd98a; font-weight:700; }
+  #scoreBig { position:absolute; top:88px; right:20px; font-size:34px; font-weight:800;
+    color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.65); }
+  #banner { position:absolute; top:10px; left:50%; transform:translateX(-50%); text-align:center;
+    text-shadow:0 2px 10px rgba(0,0,0,.7); pointer-events:none; }
+  #banner h1 { font-size:40px; letter-spacing:9px; color:#ffd98a; font-weight:900; }
+  #bannerSub { font-size:13.5px; letter-spacing:2.6px; font-weight:700; color:#fff3da; margin-top:2px; }
+  #leftPanel { top:96px; left:14px; width:232px; padding:8px 11px; }
+  #leftPanel h3 { font-size:15px; color:#ffd98a; letter-spacing:1px; margin-bottom:6px; }
+  .check { font-size:12.5px; line-height:1.38; color:#e8dcc0; }
+  .check.done { color:#57e389; }
+  #windLine { margin-top:6px; font-size:11.5px; line-height:1.38; color:#cfe3ee;
+    border-top:1px solid rgba(201,151,63,.4); padding-top:7px; }
+  #windLine b { color:#ffb03a; }
+  #minimap { margin:6px auto 0; width:102px; }
+  #rightPanel { top:90px; right:14px; width:300px; padding:8px 11px; }
+  #callTitle { font-size:14px; font-weight:800; color:#ffb03a; letter-spacing:.5px; margin-bottom:7px; }
+  .callopt { border-radius:8px; padding:5px 9px; margin-bottom:5px; font-size:11.5px; line-height:1.3; }
+  .callopt b { display:block; font-size:12.5px; color:#fff; }
+  .callopt span { color:#e8dcc0; }
+  .callopt:nth-child(1) { background:rgba(150,44,30,.75); }
+  .callopt:nth-child(2) { background:rgba(146,104,20,.75); }
+  .callopt:nth-child(3) { background:rgba(20,102,94,.8); }
+  .callopt.picked { outline:2.5px solid #ffd98a; }
+  #cgPanel { margin-top:7px; border-top:1.5px solid rgba(201,151,63,.55); padding-top:5px; }
+  #cgPanel h4 { font-size:12px; letter-spacing:2.4px; color:#ffd98a; text-align:center; }
+  .cgplot { width:212px; margin:0 auto; display:block; }
+  #cgReadout { font-size:10.5px; line-height:1.3; text-align:center; line-height:1.45; color:#e8dcc0; padding-bottom:5px; }
+  #cgReadout .ok { color:#57e389; } #cgReadout .bad { color:#ff5a3c; }
+  #radio { position:absolute; left:50%; transform:translateX(-50%); bottom:122px;
+    background:rgba(13,22,29,.78); border-radius:20px; padding:6px 20px;
+    font-style:italic; font-size:15px; color:#fff3da; white-space:nowrap; }
+  #gateLabel { position:absolute; left:57%; top:104px; transform:translateX(-50%);
+    background:rgba(13,22,29,.85); border:1.5px solid #ffb03a; color:#ffd98a;
+    border-radius:8px; padding:4px 14px; font-weight:800; font-size:15px; letter-spacing:1px; }
+  #gauges { position:absolute; left:50%; transform:translateX(-50%); bottom:34px;
+    display:flex; gap:7px; }
+  .gauge { width:76px; height:76px; filter:drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
+  #strip { position:absolute; left:0; right:0; bottom:14px; text-align:center;
+    font-size:15.5px; font-weight:800; letter-spacing:1.6px; color:#fff;
+    text-shadow:0 2px 7px rgba(0,0,0,.8); }
+  #keys { position:absolute; left:0; right:0; bottom:0; text-align:center;
+    font-size:11px; letter-spacing:1.4px; color:#d8e6ee; text-shadow:0 1px 5px rgba(0,0,0,.9); }
+  /* Cockpit frame */
+  #cockpit { position:absolute; inset:0; display:none; pointer-events:none; }
+  #cockpit .pillarL, #cockpit .pillarR { position:absolute; top:0; bottom:0; width:15%;
+    background:linear-gradient(90deg,#141a20,#232c35 78%,rgba(35,44,53,0)); }
+  #cockpit .pillarR { right:0; transform:scaleX(-1); }
+  #cockpit .pillarL { left:0; }
+  #cockpit .overhead { position:absolute; top:0; left:14%; right:14%; height:52px;
+    background:linear-gradient(#1b232c,#141a20); border-bottom:3px solid #c9973f;
+    display:flex; align-items:center; justify-content:center; gap:9px; }
+  .annun { width:34px; height:17px; border-radius:3px; background:#2c3438;
+    box-shadow:inset 0 0 0 1.5px #55636a; }
+  .annun.lit { background:#ffb03a; box-shadow:0 0 9px #ffb03a; }
+  .annun.red { background:#ff5a3c; box-shadow:0 0 9px #ff5a3c; }
+  #cockpit .glareshield { position:absolute; left:9%; right:9%; bottom:0; height:138px;
+    background:linear-gradient(rgba(20,26,32,0),#141a20 26%); border-top:3px solid rgba(201,151,63,.8);
+    display:flex; align-items:flex-end; justify-content:center; gap:16px; padding-bottom:34px; }
+  .pfd { width:172px; height:96px; border-radius:10px; overflow:hidden; border:2px solid #55636a;
+    background:linear-gradient(#3a7ca8 52%,#8a6a42 52%); position:relative; text-align:center; }
+  .pfd b { position:absolute; left:0; right:0; top:8px; font-size:25px; color:#fff; text-shadow:0 1px 4px #000; }
+  .pfd span { position:absolute; left:0; right:0; bottom:7px; font-size:14px; font-weight:700; color:#ffd98a; }
+  .pfd .horizon { position:absolute; left:14%; right:14%; top:52%; height:3px; background:#ffd98a; }
+  .nd { width:150px; height:96px; border-radius:10px; border:2px solid #55636a; background:#0d2733;
+    position:relative; text-align:center; overflow:hidden; }
+  .nd b { display:block; margin-top:7px; font-size:16px; color:#ffd98a; }
+  .nd .ring { position:absolute; left:50%; top:58%; width:74px; height:74px; margin:-37px 0 0 -37px;
+    border:2px solid #2e7fa8; border-radius:50%; }
+  .nd .needle { position:absolute; left:50%; top:22px; width:3px; height:48px; margin-left:-1.5px; background:#ffb03a; }
+  .warnBox { width:196px; height:96px; border-radius:10px; border:2.5px solid #ff5a3c;
+    background:rgba(60,14,8,.88); text-align:center; }
+  .warnBox small { display:block; margin-top:8px; letter-spacing:2.5px; color:#ffb03a; font-weight:800; }
+  .warnBox b { display:block; font-size:37px; color:#ff6a4a; line-height:1.05; }
+  .warnBox span { font-size:12.5px; font-weight:700; color:#fff3da; letter-spacing:1px; }
+  .yoke { width:110px; height:96px; position:relative; }
+  .yoke .column { position:absolute; left:50%; bottom:0; width:13px; height:62px; margin-left:-6.5px;
+    background:#232c35; border-radius:6px; }
+  .yoke .wheel { position:absolute; left:50%; bottom:44px; width:104px; height:44px; margin-left:-52px;
+    border:11px solid #232c35; border-top:none; border-radius:0 0 52px 52px; }
+  /* Hangar + debrief overlays */
+  .overlay { position:absolute; inset:0; display:none; }
+  #hangar { background:linear-gradient(rgba(10,18,24,.25),rgba(10,18,24,.62)); }
+  #hangarCard { position:absolute; left:22px; top:88px; width:528px; padding:9px 13px; }
+  #hangarCard h2 { font-size:20px; white-space:nowrap; color:#ffd98a; letter-spacing:1px; }
+  .hangarSub { font-size:13px; color:#cfe3ee; margin:5px 0 9px; line-height:1.45; }
+  #hangarCard table { width:100%; border-collapse:collapse; font-size:13px; }
+  #hangarCard th { text-align:left; color:#ffb03a; padding:3px 6px; border-bottom:1.5px solid rgba(201,151,63,.6); }
+  #hangarCard td { padding:2.5px 6px; color:#f0e6ce; border-bottom:1px solid rgba(255,255,255,.09); }
+  #hangarCard tr.now td { background:rgba(232,100,28,.32); color:#fff; font-weight:700; }
+  .refits { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:10px; }
+  .refit { background:rgba(20,102,94,.45); border:1px solid rgba(87,227,137,.35); border-radius:8px; padding:4px 8px; }
+  .refit b { display:block; font-size:12px; color:#ffd98a; }
+  .refit span { font-size:10.5px; color:#d8e6ee; line-height:1.35; }
+  #debrief { background:linear-gradient(rgba(10,18,24,0) 40%,rgba(10,18,24,.55)); }
+  #debriefCard { position:absolute; right:22px; top:96px; width:446px; padding:9px 13px; }
+  .gradeBadge { float:right; width:82px; height:82px; border-radius:50%; background:#c9973f;
+    color:#141a20; font-size:46px; font-weight:900; text-align:center; line-height:58px;
+    border:4px solid #ffd98a; }
+  .gradeBadge span { display:block; font-size:12.5px; line-height:1; font-weight:800; }
+  #debriefCard h2 { font-size:24px; color:#ffd98a; }
+  .debriefGrid { display:grid; grid-template-columns:1fr 1fr; gap:7px 18px; margin-top:12px; clear:both; }
+  .debriefGrid div { font-size:11.5px; letter-spacing:1.6px; color:#cfe3ee; }
+  .debriefGrid b { display:block; font-size:21px; color:#fff; letter-spacing:0; }
+  .traceLine { margin-top:11px; font-size:12.5px; line-height:1.7; color:#ffd98a; }
+  .traceStep { background:rgba(201,151,63,.2); border-radius:6px; padding:2px 8px; white-space:nowrap; }
+  .debriefNote { margin-top:9px; font-size:13.5px; font-style:italic; color:#fff3da; line-height:1.45; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="banner">
+  <h1>COUNTERPOISE</h1>
+  <div id="bannerSub">EVERY CRATE YOU DROP MOVES HER BALANCE</div>
+</div>
+<div class="panel" id="altBox"><div id="altBig">1,480</div><small>ALT FT</small></div>
+<div class="panel" id="spdBox"><div id="spdBig">96 KT</div><div id="hdgBig">HDG 063°</div></div>
+<div id="scoreBig">18,450</div>
+
+<div class="panel" id="leftPanel">
+  <h3 id="sortieTitle">SORTIE 7/16 · KESTREL 09</h3>
+  <div id="checklist"></div>
+  <div id="windLine"></div>
+  <div id="minimap"></div>
+</div>
+
+<div class="panel" id="rightPanel">
+  <div id="callPanel">
+    <div id="callTitle">YOUR CALL</div>
+    <div id="callOptions"></div>
+  </div>
+<div id="cgPanel">
+  <h4>CENTRE OF GRAVITY — ENVELOPE PLOT</h4>
+  <div id="cgPlot"></div>
+  <div id="cgReadout"></div>
+</div>
+</div>
+
+<div id="gateLabel">GATE 3/6</div>
+<div id="radio"></div>
+
+
+<div id="gauges"></div>
+<div id="strip">16 STRIPS × 5 LOAD PLANS × 3 WINDS = 240 APPROACHES · 48 CONTRACTS · 9 REFITS · 720 MEDALS</div>
+<div id="keys">WASD / ARROWS FLY · SHIFT/CTRL THROTTLE · SPACE DROP CRATE · Q/E SLIDE SLED · 1/2/3 YOUR CALL · C COCKPIT · H HANGAR · ENTER LAND · R RESTART</div>
+
+<div id="cockpit">
+  <div class="pillarL"></div><div class="pillarR"></div>
+  <div class="overhead" id="annunciators"></div>
+  <div class="glareshield">
+    <div class="pfd"><b id="pfdAlt">640 FT</b><div class="horizon"></div><span id="pfdSpd">71 KT · HDG 270°</span></div>
+    <div class="nd"><b id="ndLabel">KESTREL 09 · 0.8 NM</b><div class="ring"></div><div class="needle"></div></div>
+    <div class="warnBox"><small id="warnSmall">CG AFT</small><b id="warnBig">2.41 M</b><span id="warnSub">SLIDE SLED FWD — Q</span></div>
+    <div class="yoke"><div class="column"></div><div class="wheel"></div></div>
+  </div>
+</div>
+
+<div class="overlay" id="hangar"><div class="panel" id="hangarCard"><div id="hangarBody"></div></div></div>
+<div class="overlay" id="debrief"><div class="panel" id="debriefCard"><div id="debriefBody"></div></div></div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
