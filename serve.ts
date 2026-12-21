@@ -1,27 +1,32 @@
-// Tiny static server for local play and screenshot renders (Node 22).
+// COUNTERPOISE local server (Node 22): serves game/ at the root
+// for desktop play and screenshot renders, no network involved.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const portArg = process.argv.indexOf('--port');
-const port = portArg >= 0 ? Number(process.argv[portArg + 1]) : 8080;
-const types: Record<string, string> = {
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+const portFlag = process.argv.indexOf('--port');
+const listenPort = portFlag >= 0 ? Number(process.argv[portFlag + 1]) : 8080;
+const mimeTypes: Record<string, string> = {
   '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
   '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg',
   '.png': 'image/png', '.svg': 'image/svg+xml',
 };
-createServer(async (req, res) => {
+
+const server = createServer(async (req, res) => {
   try {
-    let path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
-    if (path === '/') path = '/game/index.html';
-    else if (!path.startsWith('/game/')) path = '/game' + path;
-    const file = join(here, normalize(path).replace(/^(\.\.[/\\])+/, ''));
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+    let requestPath = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+    if (requestPath === '/') requestPath = '/game/index.html';
+    else if (!requestPath.startsWith('/game/')) requestPath = '/game' + requestPath;
+    const filePath = join(repoRoot, normalize(requestPath).replace(/^(\.\.[/\\])+/, ''));
+    const body = await readFile(filePath);
+    res.writeHead(200, { 'content-type': mimeTypes[extname(filePath)] ?? 'application/octet-stream' });
     res.end(body);
   } catch {
-    res.writeHead(404); res.end('not found');
+    res.writeHead(404);
+    res.end('not found');
   }
-}).listen(port, '127.0.0.1', () => console.log('COUNTERPOISE at http://127.0.0.1:' + port));
+});
+server.listen(listenPort, '127.0.0.1', () =>
+  console.log('COUNTERPOISE serving at http://127.0.0.1:' + listenPort));
